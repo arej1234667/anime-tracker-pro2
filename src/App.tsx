@@ -9,102 +9,209 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 
-interface Anime {
-  id: string;
-  name: string;
-  watched: boolean;
-  category: string;
-  status: string;
-}
-
 export default function App() {
-  const [animeList, setAnimeList] = useState<Anime[]>([]);
+  const [animeList, setAnimeList] = useState<any[]>([]);
   const [newAnime, setNewAnime] = useState("");
-  const [newCategory, setNewCategory] = useState("Romance");
+  const [category, setCategory] = useState("General");
+  const [statusFilter, setStatusFilter] = useState("All");
   const [search, setSearch] = useState("");
 
-  // Real-time data from Firebase
+  // 🔥 REAL-TIME DATA FROM FIREBASE
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "anime"), (snapshot) => {
-      const data = snapshot.docs.map((d) => ({
-        id: d.id,
-        ...d.data()
-      })) as Anime[];
+      const data = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data()
+      }));
       setAnimeList(data);
     });
+
     return () => unsubscribe();
   }, []);
 
+  // ➕ ADD ANIME
   const addAnime = async () => {
     if (!newAnime.trim()) return;
+
     await addDoc(collection(db, "anime"), {
-      name: newAnime.trim(),
+      name: newAnime,
       watched: false,
-      category: newCategory,
-      status: "Plan to Watch"
+      rating: 0,
+      category,
+      status: "Plan"
     });
+
     setNewAnime("");
   };
 
-  const toggleWatched = async (anime: Anime) => {
+  // ❌ DELETE
+  const deleteAnime = async (id: string) => {
+    await deleteDoc(doc(db, "anime", id));
+  };
+
+  // ✔️ TOGGLE WATCH
+  const toggleWatch = async (anime: any) => {
     await updateDoc(doc(db, "anime", anime.id), {
       watched: !anime.watched,
       status: !anime.watched ? "Completed" : "Watching"
     });
   };
 
-  const deleteAnime = async (id: string) => {
-    await deleteDoc(doc(db, "anime", id));
+  // ⭐ SET RATING
+  const setRating = async (anime: any, rating: number) => {
+    await updateDoc(doc(db, "anime", anime.id), {
+      rating
+    });
   };
 
-  const filteredList = animeList.filter(a =>
-    a.name.toLowerCase().includes(search.toLowerCase())
-  );
+  // 🎯 CHANGE STATUS
+  const changeStatus = async (anime: any, status: string) => {
+    await updateDoc(doc(db, "anime", anime.id), {
+      status
+    });
+  };
 
-  const watchedCount = animeList.filter(a => a.watched).length;
-  const progress = animeList.length ? Math.round((watchedCount / animeList.length) * 100) : 0;
+  // 🔍 FILTER + SEARCH
+  const filteredList = animeList
+    .filter((a) =>
+      statusFilter === "All" ? true : a.status === statusFilter
+    )
+    .filter((a) =>
+      a.name.toLowerCase().includes(search.toLowerCase())
+    );
+
+  // 📊 STATS
+  const watchedCount = animeList.filter((a) => a.watched).length;
+  const progress = animeList.length
+    ? Math.round((watchedCount / animeList.length) * 100)
+    : 0;
 
   return (
-    <div style={{ padding: "20px", maxWidth: "800px", margin: "auto", background: "#0a0a0a", color: "#fff", minHeight: "100vh", fontFamily: "sans-serif" }}>
-      <h1 style={{ textAlign: "center" }}>🎌 Shared Anime Wishlist</h1>
-      <p style={{ textAlign: "center" }}>Progress: {watchedCount}/{animeList.length} — {progress}%</p>
+    <div
+      style={{
+        padding: "20px",
+        maxWidth: "700px",
+        margin: "auto",
+        background: "#020617",
+        color: "white",
+        minHeight: "100vh",
+        fontFamily: "sans-serif"
+      }}
+    >
+      <h1 style={{ textAlign: "center" }}>🎌 Anime Tracker</h1>
 
+      <p style={{ textAlign: "center" }}>
+        {watchedCount}/{animeList.length} Completed • {progress}%
+      </p>
+
+      {/* SEARCH */}
       <input
         placeholder="Search anime..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        style={{ width: "100%", padding: "12px", marginBottom: "15px", borderRadius: "8px" }}
+        style={{
+          width: "100%",
+          padding: "10px",
+          marginBottom: "10px",
+          borderRadius: "8px"
+        }}
       />
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+      {/* FILTER */}
+      <select
+        value={statusFilter}
+        onChange={(e) => setStatusFilter(e.target.value)}
+      >
+        <option>All</option>
+        <option>Watching</option>
+        <option>Completed</option>
+        <option>Plan</option>
+      </select>
+
+      {/* ADD */}
+      <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
         <input
           value={newAnime}
           onChange={(e) => setNewAnime(e.target.value)}
-          placeholder="Add new anime..."
-          style={{ flex: 1, padding: "12px", borderRadius: "8px" }}
+          placeholder="Add anime..."
+          style={{ flex: 1, padding: "10px", borderRadius: "8px" }}
         />
-        <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} style={{ padding: "12px", borderRadius: "8px" }}>
-          <option value="Action">Action</option>
-          <option value="Romance">Romance</option>
-          <option value="Dark">Dark</option>
+
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option>General</option>
+          <option>Action</option>
+          <option>Romance</option>
+          <option>Dark</option>
+          <option>Comedy</option>
         </select>
-        <button onClick={addAnime} style={{ padding: "12px 24px", background: "#ff4081", border: "none", borderRadius: "8px", color: "white" }}>
-          Add
-        </button>
+
+        <button onClick={addAnime}>Add</button>
       </div>
 
+      {/* LIST */}
       {filteredList.map((anime) => (
-        <div key={anime.id} style={{ background: "#1f1f1f", padding: "15px", marginBottom: "10px", borderRadius: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div onClick={() => toggleWatched(anime)} style={{ cursor: "pointer", flex: 1 }}>
-            <input type="checkbox" checked={anime.watched} readOnly style={{ marginRight: "12px" }} />
-            <span style={{ textDecoration: anime.watched ? "line-through" : "none" }}>
+        <div
+          key={anime.id}
+          style={{
+            background: "#0f172a",
+            padding: "12px",
+            borderRadius: "12px",
+            marginTop: "10px",
+            display: "flex",
+            justifyContent: "space-between"
+          }}
+        >
+          <div>
+            <div
+              onClick={() => toggleWatch(anime)}
+              style={{
+                cursor: "pointer",
+                textDecoration: anime.watched ? "line-through" : "none",
+                fontWeight: "bold"
+              }}
+            >
               {anime.name}
-            </span>
-            <div style={{ fontSize: "0.85em", opacity: 0.7 }}>{anime.category} • {anime.status}</div>
+            </div>
+
+            <div style={{ fontSize: "12px", opacity: 0.7 }}>
+              {anime.category} • {anime.status}
+            </div>
+
+            {/* ⭐ RATING */}
+            <div>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <span
+                  key={star}
+                  onClick={() => setRating(anime, star)}
+                  style={{
+                    cursor: "pointer",
+                    color: star <= anime.rating ? "gold" : "gray"
+                  }}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+
+            {/* STATUS */}
+            <select
+              value={anime.status}
+              onChange={(e) =>
+                changeStatus(anime, e.target.value)
+              }
+            >
+              <option>Watching</option>
+              <option>Completed</option>
+              <option>Plan</option>
+            </select>
           </div>
-          <button onClick={() => deleteAnime(anime.id)} style={{ background: "none", border: "none", color: "#ff4081", fontSize: "1.4em" }}>❌</button>
+
+          <button onClick={() => deleteAnime(anime.id)}>❌</button>
         </div>
       ))}
     </div>
   );
-} 
+}
